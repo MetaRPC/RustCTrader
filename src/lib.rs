@@ -24,7 +24,8 @@ pub use ctrader::account::{
     SentCommand, SentTrade,
 };
 pub use ctrader::service::{
-    BidAsk, CTraderService, Fill, OrderOptions, OrderType, Side, Unresolved, WAIT_FOR_RESULT,
+    BidAsk, CTraderService, Fill, OrderOptions, OrderType, PreparedOrder, Side, Unresolved,
+    WAIT_FOR_RESULT,
 };
 pub use ctrader::sign_in::CTraderSignIn;
 pub use ctrader::sugar::{CTraderSugar, CloseOutcome, CloseResult};
