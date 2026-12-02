@@ -19,14 +19,17 @@ pub mod ctrader;
 pub mod helpers;
 pub mod proto;
 
-pub use ctrader::account::{new_request_id, CTraderAccount, CTraderAccountBuilder, SentTrade};
+pub use ctrader::account::{
+    new_request_id, CTraderAccount, CTraderAccountBuilder, DisconnectGuard, FailedDisconnect,
+    SentCommand, SentTrade,
+};
 pub use ctrader::service::{
     BidAsk, CTraderService, Fill, OrderOptions, OrderType, Side, Unresolved, WAIT_FOR_RESULT,
 };
 pub use ctrader::sign_in::CTraderSignIn;
 pub use ctrader::sugar::{CTraderSugar, CloseOutcome, CloseResult};
 pub use helpers::error::{ApiException, Error, Result, TradeOutcomeUnknown};
-pub use helpers::stream::{EventStream, Reconnect};
+pub use helpers::stream::{EventStream, Reconnect, StreamStopper};
 pub use helpers::values::{dec, to_decimal};
 
 /// The decimal type of this crate.

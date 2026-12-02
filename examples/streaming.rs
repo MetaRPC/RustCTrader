@@ -1,32 +1,34 @@
-//! Prints live EURUSD prices for 30 seconds. Sends no orders. Run: cargo run --example streaming
+//! Prints live EURUSD prices for 30 seconds, or until Ctrl+C. Sends no orders. Run: cargo run --example streaming
 
-mod common;
+pub mod common;
 
 use std::time::Duration;
 
-use metarpc_ctrader::{to_decimal, CTraderAccount, CTraderService};
+use common::Stop;
+use metarpc_ctrader::{to_decimal, CTraderAccount, CTraderService, EventStream};
 
-pub async fn run(account: &CTraderAccount) -> common::Result<()> {
-    read(account, Duration::from_secs(30)).await
+async fn read(mut events: EventStream) -> common::Result<()> {
+    while let Some(event) = events.next().await {
+        if let Some(quote) = event?.quote {
+            let (bid, ask) = (to_decimal(&quote.bid)?, to_decimal(&quote.ask)?);
+            println!("{bid:?} / {ask:?} at {}", quote.timestamp_ms);
+        }
+    }
+    Ok(())
 }
 
-pub async fn read(account: &CTraderAccount, limit: Duration) -> common::Result<()> {
+pub async fn run(account: &CTraderAccount, stop: &Stop) -> common::Result<()> {
+    stream(account, stop, Duration::from_secs(30)).await
+}
+
+pub async fn stream(account: &CTraderAccount, stop: &Stop, limit: Duration) -> common::Result<()> {
     let service = CTraderService::new(account.clone());
     let symbol = service.symbol("EURUSD").await?;
-    let mut events = account
+    let events = account
         .on_quotes([symbol.id])
         .on_reconnect(|lost| println!("{} reconnects: {}", lost.stream, lost.reason.code));
-    let read = async {
-        while let Some(event) = events.next().await {
-            if let Some(quote) = event?.quote {
-                let (bid, ask) = (to_decimal(&quote.bid)?, to_decimal(&quote.ask)?);
-                println!("{bid:?} / {ask:?}");
-            }
-        }
-        common::Result::Ok(())
-    };
-    // The time limit ends the reading; that is not an error.
-    if let Ok(result) = tokio::time::timeout(limit, read).await {
+    // Ctrl+C or the time limit drops the stream, which ends it.
+    if let Some(Ok(result)) = stop.or(tokio::time::timeout(limit, read(events))).await {
         result?;
     }
     println!("stream ended");
@@ -34,6 +36,6 @@ pub async fn read(account: &CTraderAccount, limit: Duration) -> common::Result<(
 }
 
 #[tokio::main]
-async fn main() -> std::process::ExitCode {
-    common::start(run).await
+async fn main() {
+    common::start(run).await;
 }

@@ -78,6 +78,12 @@ impl CTraderAccount {
         timeout: Duration,
         poll_interval: Duration,
     ) -> Result<Vec<ProviderAccount>> {
+        if poll_interval.is_zero() {
+            let text = "the poll interval must be above zero";
+            return Err(Error::InvalidArgument(text.into()));
+        }
+        let timeout = timeout.min(Duration::from_secs(24 * 60 * 60));
+        let poll_interval = poll_interval.min(timeout.max(Duration::from_millis(1)));
         let deadline = Instant::now() + timeout;
         let path = format!("/OAuth/Result?state={}", percent_encoded(&sign_in.state));
         let reply = loop {
@@ -123,9 +129,14 @@ impl CTraderAccount {
             error: ApiException::new(code, text, status).into(),
             ask_again: true,
         };
-        if self.is_closed() {
+        let cannot = if tokio::runtime::Handle::try_current().is_err() {
+            Some(Error::NoRuntime)
+        } else {
+            self.is_closed().then_some(Error::Closed)
+        };
+        if let Some(error) = cannot {
             return Err(Failed {
-                error: Error::Closed,
+                error,
                 ask_again: false,
             });
         }
